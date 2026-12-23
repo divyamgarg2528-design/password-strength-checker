@@ -1,10 +1,8 @@
 """Password Strength Checker
 
 A small command line tool that rates a password and gives tips to improve it.
-Uses only the Python standard library.
 """
 
-import getpass
 import re
 
 COMMON_PASSWORDS = {
@@ -12,16 +10,35 @@ COMMON_PASSWORDS = {
     "password1", "iloveyou", "admin", "welcome", "letmein",
 }
 
+# Index = score, so LABELS[5] is "Strong"
+LABELS = ("Very Weak", "Very Weak", "Weak", "Fair", "Good", "Strong", "Very Strong")
+
+# (pattern to look for, tip to show if it is missing)
+VARIETY_RULES = (
+    (re.compile(r"[a-z]"), "Add lowercase letters."),
+    (re.compile(r"[A-Z]"), "Add uppercase letters."),
+    (re.compile(r"\d"), "Add numbers."),
+    (re.compile(r"[^A-Za-z0-9]"), "Add special characters like ! @ # $."),
+)
+
+# The same character three or more times in a row
+REPEATED = re.compile(r"(.)\1{2}")
+
 
 def has_sequence(password, length=3):
-    """Return True if the password has a run like 'abc' or '123'"""
-    lowered = password.lower()
-    for i in range(len(lowered) - length + 1):
-        chunk = lowered[i:i + length]
-        if all(c.isalnum() for c in chunk):
-            codes = [ord(c) for c in chunk]
-            if all(codes[j + 1] - codes[j] == 1 for j in range(length - 1)):
-                return True
+    """Return True if the password has a run like 'abc' or '123'."""
+    run = 0
+    previous = None
+    for char in password.lower():
+        if not char.isalnum():
+            run = 0
+        elif run and ord(char) - ord(previous) == 1:
+            run += 1
+        else:
+            run = 1
+        if run >= length:
+            return True
+        previous = char
     return False
 
 
@@ -30,11 +47,11 @@ def check_password(password):
 
     score is from 0 to 6, label is a word, feedback is a list of tips.
     """
+    if password.lower() in COMMON_PASSWORDS:
+        return 0, LABELS[0], ["This is a very common password. Choose something unique."]
+
     feedback = []
     score = 0
-
-    if password.lower() in COMMON_PASSWORDS:
-        return 0, "Very Weak", ["This is a very common password. Choose something unique."]
 
     # Length
     if len(password) >= 12:
@@ -45,39 +62,27 @@ def check_password(password):
         feedback.append("Use at least 8 characters (12 or more is better).")
 
     # Character variety
-    if re.search(r"[a-z]", password):
-        score += 1
-    else:
-        feedback.append("Add lowercase letters.")
-    if re.search(r"[A-Z]", password):
-        score += 1
-    else:
-        feedback.append("Add uppercase letters.")
-    if re.search(r"\d", password):
-        score += 1
-    else:
-        feedback.append("Add numbers.")
-    if re.search(r"[^A-Za-z0-9]", password):
-        score += 1
-    else:
-        feedback.append("Add special characters like ! @ # $.")
+    for pattern, tip in VARIETY_RULES:
+        if pattern.search(password):
+            score += 1
+        else:
+            feedback.append(tip)
 
     # Penalties
-    if re.search(r"(.)\1{2,}", password):
+    if REPEATED.search(password):
         score -= 1
         feedback.append("Avoid repeating the same character (like 'aaa').")
     if has_sequence(password):
         score -= 1
         feedback.append("Avoid simple sequences like 'abc' or '123'.")
 
-    score = max(0, min(score, 6))
-    labels = ["Very Weak", "Very Weak", "Weak", "Fair", "Good", "Strong", "Very Strong"]
-    return score, labels[score], feedback
+    score = max(0, score)
+    return score, LABELS[score], feedback
 
 
 def main():
     print("=== Password Strength Checker ===")
-    password = getpass.getpass("Enter a password (input is hidden): ")
+    password = input("Enter a password: ")
     score, label, feedback = check_password(password)
 
     print(f"\nStrength: {label} ({score}/6)")
