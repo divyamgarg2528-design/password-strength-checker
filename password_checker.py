@@ -7,8 +7,6 @@ Uses only the Python standard library.
 import getpass
 import re
 
-# A tiny sample of very common passwords. You can extend this list
-# or load a bigger wordlist from a file.
 COMMON_PASSWORDS = {
     "password", "123456", "12345678", "qwerty", "abc123",
     "password1", "iloveyou", "admin", "welcome", "letmein",
@@ -16,7 +14,7 @@ COMMON_PASSWORDS = {
 
 
 def has_sequence(password, length=3):
-    """Return True if the password has a run like 'abc' or '123'."""
+    """Return True if the password has a run like 'abc' or '123'"""
     lowered = password.lower()
     for i in range(len(lowered) - length + 1):
         chunk = lowered[i:i + length]
